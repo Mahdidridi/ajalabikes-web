@@ -212,8 +212,9 @@ function clamp(text: string): string {
  * pour mot. En tete, parce que la coupe a 160 caracteres tombe a la fin : la
  * phrase reste entiere. Le site ne la compose pas, ne la traduit pas, ne la
  * met pas en minuscules — elle arrive prete a afficher, dans la langue de la
- * page. Sans phrase (velo sans categorie, ou langue dont les textes ne sont
- * pas encore valides), la description est celle d'avant. Le `<title>` ne
+ * page — en arabe aussi depuis le 1er decembre 2026 (textes valides par le
+ * fondateur). Sans phrase (velo sans categorie, cadre nu), la description
+ * est celle d'avant. Le `<title>` ne
  * change pas : `bikePageTitle` n'a pas recu la phrase. `summary` est requis
  * dans le type : un appelant qui l'oublierait perdrait la phrase en silence.
  */

@@ -284,9 +284,9 @@ export interface components {
             } | null;
             /**
              * @description La phrase de description, prete a afficher dans la langue de la page (App\Catalog\BikeSummary) :
-             *     « A 27.5″ / 29″ aluminium frame hardtail cross-country mountain bike. ». Le front l'affiche telle
-             *     quelle. Nulle pour un velo sans categorie, pour un cadre nu exclu du catalogue, et en arabe tant
-             *     que ses textes ne sont pas valides.
+             *     « A 27.5″ / 29″ aluminium frame hardtail cross-country mountain bike. » en anglais ; en arabe, les
+             *     memes morceaux, le type en tete. Le front l'affiche telle quelle. Nulle pour un velo sans categorie
+             *     et pour un cadre nu exclu du catalogue.
              */
             summary: string | null;
             /**
