@@ -127,7 +127,7 @@ export function BuildDetails({
           {/* La phrase qui dit quel vélo c'est (web #96, décisions du fondateur du 30 novembre 2026) : servie par
               l'API, prête à afficher dans la langue de la page — « A 27.5″ / 29″ aluminium frame hardtail
               cross-country mountain bike. ». Affichée telle quelle : ni composée, ni traduite, ni mise en
-              minuscules ici. Sans phrase (vélo sans catégorie, langue dont les textes ne sont pas validés), pas de
+              minuscules ici. Sans phrase (vélo sans catégorie, cadre nu), pas de
               ligne. Du texte de la page, pas une balise : Google ne classe pas sur la meta description.
               Sa largeur maximale laisse au prix sa place à côté du nom : la largeur de l'en-tête moins celle du
               bloc du prix (14rem, plus l'espace), jamais moins de 18rem ni plus de 65 caractères. Sans cela, une

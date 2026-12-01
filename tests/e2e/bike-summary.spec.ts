@@ -11,8 +11,10 @@ import { currentBuild, readBuild, readCatalog } from './helpers/catalog-api';
  * ce que l'API sert au moment du test, jamais un texte recopié ici — les phrases s'allongent quand les données
  * arrivent, sans que le site change.
  *
- * Décision du 1er décembre 2026 : l'anglais d'abord. Tant que le fondateur n'a pas relu les textes arabes, l'API sert
- * `summary` nul sur les fiches arabes : pas de ligne, description d'avant.
+ * Décisions du 1er décembre 2026 : l'anglais d'abord, puis l'arabe. La phrase arabe porte les mêmes morceaux, le type
+ * en tête ; ses textes ont été validés par le fondateur le même jour. Elle arrive de l'API prête à afficher, sans
+ * lettre latine ni signe des pouces, et s'affiche comme l'anglaise : sous le nom, en tête de la description, dans le
+ * `Product`. Le titre arabe ne change pas non plus (« دراجة », la marque en lettres arabes, le modèle, le millésime).
  */
 const header = (page: Page) => page.locator('main > header');
 const summaryLine = (page: Page) => page.getByTestId('bike-summary');
@@ -27,8 +29,25 @@ const pagePath = (build: Build) => {
   return build.model_path!;
 };
 
-const title = (build: Build) =>
-  `${build.brand.name} ${build.model_name}${build.year === null ? '' : ` ${build.year_label}`} · Darraja Bikes`;
+const yearSuffix = (build: Build) => (build.year === null ? '' : ` ${build.year_label}`);
+
+/** Le titre d'avant la phrase : le nom et le millésime ; en arabe « دراجة » et la marque en lettres arabes. */
+const title = (locale: Locale, build: Build) =>
+  locale === 'ar-sa' && build.brand.name_ar
+    ? `دراجة ${build.brand.name_ar} ${build.model_name}${yearSuffix(build)} · Darraja Bikes`
+    : `${build.brand.name} ${build.model_name}${yearSuffix(build)} · Darraja Bikes`;
+
+/** Ce qui suit la phrase dans la description : le nom du vélo, précédé de « دراجة » en arabe. */
+const afterSummary = (locale: Locale, build: Build) =>
+  locale === 'ar-sa' ? `دراجة ${build.brand.name} ${build.model_name}` : `${build.brand.name} ${build.model_name}`;
+
+/** La forme de la phrase dans chaque langue : l'anglaise finit par « bike », l'arabe commence par le type. */
+const SENTENCE: Record<Locale, RegExp> = {
+  'en-sa': /^An? .+ bike[^.]*\.$/,
+  'ar-sa': /^دراجة هوائية [^A-Za-z″"]*\.$/u,
+};
+
+const LOCALES = ['en-sa', 'ar-sa'] as const satisfies readonly Locale[];
 
 type JsonLd = Record<string, unknown> & { '@type': string };
 
@@ -44,45 +63,49 @@ const product = async (page: Page): Promise<JsonLd> => {
 const subject = (request: APIRequestContext, locale: Locale, category: string) =>
   currentBuild(request, locale, { category, sort: 'year_desc' });
 
-for (const category of FAMILIES) {
-  test(`en-sa, ${category} : la phrase de l’API est sous le nom, en tête de la description et dans le Product`, async ({ page, request }) => {
-    const build = await subject(request, 'en-sa', category);
-    expect(build.summary, 'L’API doit servir une phrase anglaise pour un vélo catégorisé').toBeTruthy();
-    expect(build.summary).toMatch(/^An? .+ bike[^.]*\.$/);
+for (const locale of LOCALES) {
+  for (const category of FAMILIES) {
+    test(`${locale}, ${category} : la phrase de l’API est sous le nom, en tête de la description et dans le Product`, async ({ page, request }) => {
+      const build = await subject(request, locale, category);
+      expect(build.summary, 'L’API doit servir une phrase pour un vélo catégorisé').toBeTruthy();
+      expect(build.summary).toMatch(SENTENCE[locale]);
 
-    await page.goto(pagePath(build));
+      await page.goto(pagePath(build));
 
-    // Sous le nom : la ligne suit immédiatement le <h1>, avec le texte exact de l'API.
-    await expect(header(page).locator('h1 + [data-testid="bike-summary"]')).toHaveCount(1);
-    await expect(summaryLine(page)).toBeVisible();
-    await expect(summaryLine(page)).toHaveText(build.summary!);
-    await expect(summaryLine(page).locator('a')).toHaveCount(0);
+      // Sous le nom : la ligne suit immédiatement le <h1>, avec le texte exact de l'API.
+      await expect(header(page).locator('h1 + [data-testid="bike-summary"]')).toHaveCount(1);
+      await expect(summaryLine(page)).toBeVisible();
+      await expect(summaryLine(page)).toHaveText(build.summary!);
+      await expect(summaryLine(page).locator('a')).toHaveCount(0);
 
-    // En tête de la description ; le nom du vélo suit, comme avant.
-    const meta = await description(page);
-    expect(meta!.startsWith(`${build.summary} ${build.brand.name} ${build.model_name}`)).toBe(true);
-    expect(meta!.length).toBeLessThanOrEqual(160);
-    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', meta!);
+      // En tête de la description ; le nom du vélo suit, comme avant.
+      const meta = await description(page);
+      expect(meta!.startsWith(`${build.summary} ${afterSummary(locale, build)}`)).toBe(true);
+      expect(meta!.length).toBeLessThanOrEqual(160);
+      await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', meta!);
 
-    // Le <title> ne change pas (décision du fondateur) : le nom, le millésime, le site — pas la phrase.
-    await expect(page).toHaveTitle(title(build));
+      // Le <title> ne change pas (décision du fondateur) : le nom, le millésime, le site — pas la phrase.
+      await expect(page).toHaveTitle(title(locale, build));
 
-    expect(await product(page)).toMatchObject({ description: build.summary });
-  });
+      expect(await product(page)).toMatchObject({ description: build.summary });
+    });
+  }
 }
 
-test('ar-sa : pas de phrase tant que ses textes ne sont pas validés — ni ligne, ni description changée', async ({ page, request }) => {
+test('ar-sa : la phrase arabe se lit de droite à gauche et n’emprunte rien à l’anglais', async ({ page, request }) => {
   for (const category of ['cross_country', 'road'] as const) {
-    const build = await subject(request, 'ar-sa', category);
-    expect(build.summary, 'L’API ne sert pas encore de phrase arabe').toBeNull();
+    const arabic = await subject(request, 'ar-sa', category);
+    const english = await readBuild(request, 'en-sa', arabic.brand.slug, arabic.slug);
+    expect(arabic.summary).toMatch(SENTENCE['ar-sa']);
+    // La même fiche, deux phrases : jamais la phrase anglaise sur la page arabe.
+    expect(english.summary).toMatch(SENTENCE['en-sa']);
+    expect(arabic.summary).not.toBe(english.summary);
 
-    await page.goto(pagePath(build));
+    await page.goto(pagePath(arabic));
 
-    await expect(header(page).getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(summaryLine(page)).toHaveCount(0);
-    // La description d'avant : « دراجة », la marque en latin, le modèle.
-    expect(await description(page)).toMatch(new RegExp(`^دراجة ${build.brand.name} `));
-    expect(await product(page)).not.toHaveProperty('description');
+    await expect(summaryLine(page)).toHaveText(arabic.summary!);
+    await expect(summaryLine(page)).toHaveCSS('direction', 'rtl');
+    await expect(page.getByText(english.summary!, { exact: true })).toHaveCount(0);
   }
 });
 
@@ -102,15 +125,19 @@ test('en-sa : un vélo sans catégorie n’a pas de phrase — fiche et descript
   expect(await product(page)).not.toHaveProperty('description');
 });
 
-test('en-sa : une phrase longue est entre le nom et le millésime, tient à 320 px et ne déplace pas le prix dès 640 px', async ({ page, request }) => {
+/**
+ * Une phrase longue est entre le nom et le millésime, tient à 320 px et ne déplace pas le prix dès 640 px. L'arabe
+ * écrit ses morceaux en toutes lettres : ses phrases sont les plus longues, dans une page de droite à gauche.
+ */
+const longSentenceLayout = (locale: Locale) => async ({ page, request }: { page: Page; request: APIRequestContext }) => {
   // La phrase la plus longue d'un échantillon lu dans l'API (douze fiches par famille) : c'est une phrase longue
   // qui met la mise en page à l'épreuve.
   const candidates = await Promise.all(
     FAMILIES.map(async (category) => {
-      const catalog = await readCatalog(request, 'en-sa', { category, per_page: '24' });
+      const catalog = await readCatalog(request, locale, { category, per_page: '24' });
       return Promise.all(
         catalog.data.filter((bike) => bike.model_path !== null).slice(0, 12)
-          .map((bike) => readBuild(request, 'en-sa', bike.brand.slug, bike.slug)),
+          .map((bike) => readBuild(request, locale, bike.brand.slug, bike.slug)),
       );
     }),
   );
@@ -146,4 +173,11 @@ test('en-sa : une phrase longue est entre le nom et le millésime, tient à 320 
       expect(Math.round(withLine.y), `${width} px : le prix ne change pas de ligne`).toBe(Math.round(withoutLine.y));
     }
   }
-});
+};
+
+for (const locale of LOCALES) {
+  test(
+    `${locale} : une phrase longue est entre le nom et le millésime, tient à 320 px et ne déplace pas le prix dès 640 px`,
+    longSentenceLayout(locale),
+  );
+}

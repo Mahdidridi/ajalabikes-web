@@ -362,8 +362,9 @@ tests de politique cible, verrou simulé à `false`, attendent aussi les cinq li
 2. La phrase suit une structure éprouvée, dans un ordre fixe — roues, cadre, suspension, type, freins — et **l'API l'écrit**
    à partir de données attestées (api #81). Chaque morceau n'y figure que s'il est attesté : elle peut être courte
    (« A road bike. ») ou complète (« A 27.5″ / 29″ aluminium frame hardtail cross-country mountain bike. »).
-3. 1er décembre : l'anglais d'abord. L'API sert `summary` nul sur les fiches arabes tant que le fondateur n'a pas relu les
-   textes arabes ; une fiche arabe n'a donc ni ligne ni description changée.
+3. 1er décembre : l'anglais d'abord, **puis l'arabe le même jour**. La phrase arabe porte les mêmes morceaux, le type en
+   tête (« دراجة هوائية للطريق، بهيكل من الكربون، وفرامل قرصية هيدروليكية. ») ; ses textes, des morceaux fixes et non une
+   traduction, ont été validés par le fondateur (« Bons tels quels »). L'API la sert, le site l'affiche comme l'anglaise.
 
 **Pourquoi.** Une fiche ne disait nulle part quel vélo elle décrit (« mountain bike » était écrit 0 fois sur la fiche du
 Marlin 6 Gen 3) ; les recherches combinent la marque, le type, la matière du cadre, la taille des roues ; et Google ne classe
@@ -372,7 +373,7 @@ description sert l'extrait affiché sous le titre.
 
 **Ce que fait le site : l'afficher, rien d'autre** (règle « Laravel réfléchit, Next affiche »).
 - `BuildDetails` : `<p data-testid="bike-summary">` entre le `<h1>` et la pastille du millésime, en texte courant, sans lien.
-  Sans phrase (vélo sans catégorie, cadre nu, langue dont les textes ne sont pas validés), pas de ligne. **La phrase ne
+  Sans phrase (vélo sans catégorie, cadre nu), pas de ligne. **La phrase ne
   décide pas de la place du prix** : sa largeur maximale est celle de l'en-tête moins le bloc du prix (`@container` sur
   l'en-tête, `100cqw - 16rem`, jamais moins de 18rem ni plus de 65 caractères) ; dès 640 px le prix reste où il serait
   sans elle, et sur un téléphone la phrase prend la largeur, le prix dessous.
@@ -381,16 +382,21 @@ description sert l'extrait affiché sous le titre.
   argument : un appelant qui l'oublierait perdrait la phrase en silence. `bikePageTitle` ne reçoit pas la phrase.
 - `productJsonLd` (`src/lib/jsonld.ts`) : `description` = la phrase ; absente sans phrase.
 - Aucun mot de la phrase n'est écrit dans ce dépôt, et aucune transformation : ni minuscules, ni traduction, ni complément.
-  Quand l'API servira des phrases plus longues, ce dépôt n'aura rien à redéployer : une purge du cache suffit. **Pour la
-  phrase arabe, le rendu reste à vérifier avant de l'annoncer** : chiffres et « / » dans une page de droite à gauche (la
-  ligne n'a pas d'isolat ; au besoin l'API sert des isolats FSI…PDI, comme pour les raisons des vélos proches), et le
-  test « ar-sa : pas de phrase » de `bike-summary.spec.ts` change ce jour-là.
+  Quand l'API sert des phrases plus longues, ce dépôt n'a rien à redéployer : une purge du cache suffit.
+- **La phrase arabe (1er décembre 2026) n'a demandé aucun code ici** : la ligne est du texte arabe et des chiffres, sans
+  nom latin, donc sans `<bdi>` ni isolat. Vérifié en navigateur sur six fiches, à 1280, 390 et 320 px : lecture de droite
+  à gauche, « 27.5 / 29 » dans l'ordre (27.5 à droite), une à trois lignes, aucun défilement en largeur. Un défaut relevé
+  sur ces captures a été corrigé **dans l'API** : « 27.5 / 29 بوصة » se coupait en fin de ligne sur téléphone ; l'API sert
+  désormais des espaces insécables dans ce seul groupe (rien à faire ici : `toHaveText` de Playwright les compare comme
+  des espaces).
 
 **Tests.** `tests/e2e/bike-summary.spec.ts` — une fiche par famille (VTT, route, gravel, ville, enfants, électrique), lue
 dans l'API au moment du test : la ligne suit le `<h1>` avec le texte exact de l'API, ouvre la description, figure dans le
-`Product`, et le titre est celui d'avant ; fiche arabe et vélo sans catégorie : ni ligne, ni description changée ; une phrase
-longue (la plus longue d'un échantillon de douze fiches par famille) tient dans l'écran à 320 px, entre le nom et le
-millésime, et ne déplace pas le prix à 640, 768, 1 024 et 1 280 px. `seo-description.spec.ts` — la fonction (phrase en
+`Product`, et le titre est celui d'avant — **en anglais et en arabe** (titre arabe : « دراجة », la marque en lettres
+arabes) ; la phrase arabe se lit de droite à gauche, sans lettre latine ni signe des pouces, et n'est jamais la phrase
+anglaise ; vélo sans catégorie : ni ligne, ni description changée ; une phrase longue (la plus longue d'un échantillon de
+douze fiches par famille, **dans chaque langue**) tient dans l'écran à 320 px, entre le nom et le millésime, et ne déplace
+pas le prix à 640, 768, 1 024 et 1 280 px. `seo-description.spec.ts` — la fonction (phrase en
 tête, coupe après elle, cas sans phrase inchangés). `seo.spec.ts` — l'oracle des descriptions connaît la phrase ; une carte
 du catalogue ne la porte pas, donc la longueur se juge sur la fiche, et une carte qui décrirait autrement sa fiche fait
 échouer le test.
@@ -405,7 +411,7 @@ indépendante sans défaut bloquant (corrigé avant fusion : le prix renvoyé à
 (`compare:version` 47). Contrôle de production en lecture seule : les **1 042** adresses du sitemap — 998 fiches comparées
 une à une à l'API (497 fiches anglaises avec leur phrase, 2 vélos sans catégorie sans phrase, 499 fiches arabes
 inchangées ; ligne, description, `Product`, titre d'avant, canonical, cinq hreflang, balise robots) et 44 autres pages en
-200 : **0 écart**. **Reste** : la phrase arabe, quand le fondateur aura relu ses textes (api #81).
+200 : **0 écart**. *Restait alors la phrase arabe : faite le même jour, décision 3 ci-dessus.*
 
 ## Pages légales (web #16) — rédigées le 19 octobre 2026, validées par le fondateur le 22
 
