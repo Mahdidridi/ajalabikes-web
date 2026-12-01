@@ -398,6 +398,15 @@ du catalogue ne la porte pas, donc la longueur se juge sur la fiche, et une cart
 **Mise en ligne** : l'API d'abord (api #81), purge du cache, puis ce dépôt. Mesure trois à quatre semaines plus tard dans
 Search Console : requêtes contenant « mountain bike », « road bike », « carbon ».
 
+**En production le 1er décembre 2026**, à la demande du fondateur : PR #97 (`main` `97c59f8`, arbre = tête testée
+`150d683`), release `20261201080425` (retour arrière `20261028153054` : `current` → cette release, `pm2 reload
+site-3364441`, purge). CI verte ; suite e2e complète **942/944** avant fusion (les 2 échecs connus api #76) ; relecture
+indépendante sans défaut bloquant (corrigé avant fusion : le prix renvoyé à la ligne entre 600 et 768 px) ; purge
+(`compare:version` 47). Contrôle de production en lecture seule : les **1 042** adresses du sitemap — 998 fiches comparées
+une à une à l'API (497 fiches anglaises avec leur phrase, 2 vélos sans catégorie sans phrase, 499 fiches arabes
+inchangées ; ligne, description, `Product`, titre d'avant, canonical, cinq hreflang, balise robots) et 44 autres pages en
+200 : **0 écart**. **Reste** : la phrase arabe, quand le fondateur aura relu ses textes (api #81).
+
 ## Pages légales (web #16) — rédigées le 19 octobre 2026, validées par le fondateur le 22
 
 Exigées avant l'ouverture à Google (plan du 16 octobre 2026). Quatre pages, deux langues : `/{locale}/privacy`
