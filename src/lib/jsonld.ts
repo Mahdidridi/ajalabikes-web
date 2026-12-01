@@ -158,8 +158,10 @@ export function categoryBreadcrumbJsonLd(locale: Locale, category: { name: strin
  * levee du noindex) : les photos sont celles des constructeurs, leurs droits
  * ne sont pas documentes, elles restent hors de Google (`noimageindex`) ; et
  * sans `offers` ni avis, aucun extrait produit n'est possible de toute facon.
- * L'API n'expose ni description, ni `sku`, ni `model` : ils n'apparaissent pas
- * tant qu'elle ne les fournit pas.
+ * `description` est la phrase que l'API sert pour dire quel velo c'est
+ * (`build.summary`, web #96, decisions du fondateur du 30 novembre 2026), telle
+ * quelle ; sans phrase, pas de `description`. L'API n'expose ni `sku` ni
+ * `model` : ils n'apparaissent pas tant qu'elle ne les fournit pas.
  */
 export function productJsonLd(
   locale: Locale,
@@ -171,6 +173,7 @@ export function productJsonLd(
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: bikeName(build),
+    ...(build.summary ? { description: build.summary } : {}),
     brand: { '@type': 'Brand', name: build.brand.name },
     url: absoluteUrl(locale, path),
   };

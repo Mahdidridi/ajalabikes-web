@@ -24,7 +24,11 @@ const modelPath = (build: Build) => {
 const localizedBuild = (request: APIRequestContext, locale: Locale, build: Build) =>
   readBuild(request, locale, build.brand.slug, build.slug);
 
-/** Oracle de presentation independant : les champs et tailles viennent de l'API. */
+/**
+ * Oracle de presentation independant : les champs et tailles viennent de l'API. Depuis web #96 (decisions du
+ * fondateur du 30 novembre 2026), la phrase que la fiche sert (`summary`) ouvre la description ; une carte du
+ * catalogue ne la porte pas, sa longueur ne se juge donc que sur la fiche.
+ */
 const fullDescription = (locale: Locale, build: Build | BuildCard) => {
   const name = `${build.brand.name} ${build.model_name}${build.year === null ? '' : ` ${build.year_label}`}`;
   const count = build.sizes.length;
@@ -33,10 +37,34 @@ const fullDescription = (locale: Locale, build: Build | BuildCard) => {
     ? count === 1 ? 'size' : 'sizes'
     : remainder >= 3 && remainder <= 10 ? 'مقاسات' : remainder >= 11 && remainder <= 99 ? 'مقاسًا' : 'مقاس';
   const sizes = count > 0 ? ` (${count} ${sizeWord})` : '';
+  const summary = 'summary' in build && build.summary ? `${build.summary} ` : '';
 
   return locale === 'en-sa'
-    ? `${name}: full specs, geometry by size${sizes}, components and side-by-side comparison.`
-    : `دراجة ${name}: المواصفات الكاملة، الهندسة حسب المقاس${sizes}، المكونات، والمقارنة مع دراجات أخرى.`;
+    ? `${summary}${name}: full specs, geometry by size${sizes}, components and side-by-side comparison.`
+    : `${summary}دراجة ${name}: المواصفات الكاملة، الهندسة حسب المقاس${sizes}، المكونات، والمقارنة مع دراجات أخرى.`;
+};
+
+/**
+ * La premiere fiche d'une page de catalogue qui passe le filtre de carte ET dont la description complete, phrase
+ * comprise, tient sous 160 caracteres. La phrase n'est pas dans la carte : chaque candidate est relue dans l'API.
+ */
+const shortDescriptionBuild = async (
+  request: APIRequestContext,
+  locale: Locale,
+  cards: BuildCard[],
+  accepts: (card: BuildCard) => boolean,
+): Promise<Build | undefined> => {
+  for (const card of cards) {
+    if (!accepts(card) || fullDescription(locale, card).length > 160) continue;
+    const build = await readBuild(request, locale, card.brand.slug, card.slug);
+    // La carte et la fiche decrivent le meme velo : hors la phrase, leurs descriptions sont identiques. Une
+    // divergence echoue ici, elle n'est jamais sautee en silence.
+    expect(fullDescription(locale, { ...build, summary: null }), `${card.brand.slug}/${card.slug} : carte et fiche divergent`)
+      .toBe(fullDescription(locale, card));
+    if (fullDescription(locale, build).length <= 160) return build;
+  }
+
+  return undefined;
 };
 
 // Ces scenarios doivent reellement exercer un millesime et un MSRP connus.
@@ -45,13 +73,11 @@ const seoBuild = async (request: APIRequestContext, locale: Locale) => {
   const visited = new Set<string>();
   do {
     const catalog = await readCatalog(request, locale, { per_page: '100', sort: 'year_desc', ...(cursor ? { cursor } : {}) });
-    const candidate = catalog.data.find((card) => card.model_path !== null && card.image !== null &&
-      card.year !== null && card.msrp_formatted !== null && fullDescription(locale, card).length <= 160);
-    if (candidate) {
-      const build = await readBuild(request, locale, candidate.brand.slug, candidate.slug);
+    const build = await shortDescriptionBuild(request, locale, catalog.data, (card) => card.model_path !== null &&
+      card.image !== null && card.year !== null && card.msrp_formatted !== null);
+    if (build) {
       expect(build.year, 'Le sujet SEO doit avoir un millesime connu').not.toBeNull();
       expect(build.msrp?.formatted, 'Le sujet SEO doit publier un MSRP').toBeTruthy();
-      expect(fullDescription(locale, build).length).toBeLessThanOrEqual(160);
       return build;
     }
     cursor = catalog.meta.next_cursor ?? undefined;
@@ -306,6 +332,8 @@ test.describe('JSON-LD', () => {
       url: `${SITE}${modelPath(build)}`,
     });
     expect(produit!.name).not.toContain(build.year_label);
+    // La phrase que l'API sert pour dire quel velo c'est (web #96), telle quelle ; sans phrase, pas de description.
+    expect(produit!.description ?? null).toBe(build.summary);
 
     // Aucune image (decision du 16 octobre 2026) : les photos sont des photos de constructeur, leurs droits ne sont pas
     // documentes ; elles restent hors de Google, et sans `offers` ni avis aucun extrait produit n'est possible.
@@ -465,16 +493,15 @@ test.describe('description des fiches', () => {
     const build = await seoBuild(request, 'en-sa');
     await page.goto(modelPath(build));
     const first = await description(page);
-    // Marque, modele, millesime tel que l'API le libelle, nombre de tailles publiees.
+    // La phrase que l'API sert (web #96), puis marque, modele, millesime tel que l'API le libelle, nombre de tailles.
     expect(first).toBe(fullDescription('en-sa', build));
     await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', first!);
 
     const catalog = await readCatalog(request, 'en-sa');
-    const other = catalog.data.find((card) => card.model_path !== null &&
-      fullDescription('en-sa', card).length <= 160 &&
+    const other = await shortDescriptionBuild(request, 'en-sa', catalog.data, (card) => card.model_path !== null &&
       (card.brand.slug !== build.brand.slug || card.slug !== build.slug));
     expect(other, 'Le catalogue doit fournir une seconde fiche distincte').toBeDefined();
-    const secondBuild = await readBuild(request, 'en-sa', other!.brand.slug, other!.slug);
+    const secondBuild = other!;
     await page.goto(modelPath(secondBuild));
     const second = await description(page);
     expect(second).toBe(fullDescription('en-sa', secondBuild));
@@ -519,6 +546,7 @@ test.describe('description des fiches', () => {
       year: null,
       year_label: 'non renseigne',
       sizes: [],
+      summary: null,
     };
 
     // Ni millesime ni tailles : ni l'un ni l'autre n'apparait, rien n'est estime.
@@ -571,6 +599,7 @@ test.describe('titre des fiches', () => {
       model_name: 'Endurace CF SLX 8 Di2',
       year: 2027,
       year_label: '2027',
+      summary: null,
     };
 
     expect(bikePageTitle('ar-sa', build)).toBe('دراجة كانيون Endurace CF SLX 8 Di2 2027');

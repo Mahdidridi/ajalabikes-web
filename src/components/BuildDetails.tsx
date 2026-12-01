@@ -107,7 +107,8 @@ export function BuildDetails({
           offre ni prix : le MSRP US n'est pas un prix local. */}
       <JsonLd data={buildBreadcrumbJsonLd(locale, build, canonicalPath)} />
       <JsonLd data={productJsonLd(locale, build, canonicalPath)} />
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-neutral-900 pb-4 dark:border-neutral-100">
+      {/* `@container` : la phrase de description mesure sa largeur maximale sur celle de l'en-tête (voir plus bas). */}
+      <header className="@container flex flex-wrap items-start justify-between gap-4 border-b-2 border-neutral-900 pb-4 dark:border-neutral-100">
         <div>
           <p className="font-mono text-xs uppercase tracking-widest opacity-60">
             {/* Le nom de la marque mène à sa page — le seul lien « vers le haut » de la fiche. */}
@@ -123,6 +124,22 @@ export function BuildDetails({
           <h1 className="text-3xl font-extrabold tracking-tight text-balance">
             <bdi>{build.model_name}</bdi>
           </h1>
+          {/* La phrase qui dit quel vélo c'est (web #96, décisions du fondateur du 30 novembre 2026) : servie par
+              l'API, prête à afficher dans la langue de la page — « A 27.5″ / 29″ aluminium frame hardtail
+              cross-country mountain bike. ». Affichée telle quelle : ni composée, ni traduite, ni mise en
+              minuscules ici. Sans phrase (vélo sans catégorie, langue dont les textes ne sont pas validés), pas de
+              ligne. Du texte de la page, pas une balise : Google ne classe pas sur la meta description.
+              Sa largeur maximale laisse au prix sa place à côté du nom : la largeur de l'en-tête moins celle du
+              bloc du prix (14rem, plus l'espace), jamais moins de 18rem ni plus de 65 caractères. Sans cela, une
+              phrase longue élargissait la colonne du nom et renvoyait le prix à la ligne dès 768 px. */}
+          {build.summary && (
+            <p
+              data-testid="bike-summary"
+              className="mt-1 max-w-[min(65ch,max(18rem,calc(100cqw_-_16rem)))] text-base text-pretty opacity-80"
+            >
+              {build.summary}
+            </p>
+          )}
           <p className="mt-2 inline-block border border-dashed border-neutral-400 px-2 py-1 font-mono text-xs opacity-70 dark:border-neutral-600">
             {build.year_label}
           </p>

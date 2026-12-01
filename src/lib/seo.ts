@@ -203,16 +203,28 @@ function clamp(text: string): string {
  * La description d'une fiche — UNE par velo, la ou toutes partageaient la
  * signature. Batie sur les champs que l'API rend deja : marque, modele,
  * millesime s'il est connu, nombre de tailles publiees. Rien n'est calcule,
- * rien n'est invente : un champ absent est omis. La categorie n'y entre pas
- * tant que `BuildResource` ne l'expose pas.
+ * rien n'est invente : un champ absent est omis.
+ *
+ * Decisions du fondateur du 30 novembre 2026 (web #96) : chaque fiche dit, en
+ * toutes lettres, quel velo elle decrit. La phrase que l'API sert pour cela
+ * (`build.summary`, « A 27.5″ / 29″ aluminium frame hardtail cross-country
+ * mountain bike. ») OUVRE la description ; la description d'avant suit, mot
+ * pour mot. En tete, parce que la coupe a 160 caracteres tombe a la fin : la
+ * phrase reste entiere. Le site ne la compose pas, ne la traduit pas, ne la
+ * met pas en minuscules — elle arrive prete a afficher, dans la langue de la
+ * page. Sans phrase (velo sans categorie, ou langue dont les textes ne sont
+ * pas encore valides), la description est celle d'avant. Le `<title>` ne
+ * change pas : `bikePageTitle` n'a pas recu la phrase. `summary` est requis
+ * dans le type : un appelant qui l'oublierait perdrait la phrase en silence.
  */
 export function bikeDescription(
   locale: Locale,
-  build: Pick<Build, 'brand' | 'model_name' | 'year' | 'year_label'> & { sizes: readonly unknown[] },
+  build: Pick<Build, 'brand' | 'model_name' | 'year' | 'year_label' | 'summary'> & { sizes: readonly unknown[] },
 ): string {
   const sizes = build.sizes.length > 0 ? sizesCount(locale, build.sizes.length) : null;
+  const description = BIKE_DESCRIPTION[locale](bikeTitle(build), sizes);
 
-  return clamp(BIKE_DESCRIPTION[locale](bikeTitle(build), sizes));
+  return clamp(build.summary ? `${build.summary} ${description}` : description);
 }
 
 /**
