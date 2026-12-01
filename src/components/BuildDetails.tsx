@@ -123,6 +123,16 @@ export function BuildDetails({
           <h1 className="text-3xl font-extrabold tracking-tight text-balance">
             <bdi>{build.model_name}</bdi>
           </h1>
+          {/* La phrase qui dit quel vélo c'est (web #96, décisions du fondateur du 30 novembre 2026) : servie par
+              l'API, prête à afficher dans la langue de la page — « A 27.5″ / 29″ aluminium frame hardtail
+              cross-country mountain bike. ». Affichée telle quelle : ni composée, ni traduite, ni mise en
+              minuscules ici. Sans phrase (vélo sans catégorie, langue dont les textes ne sont pas validés), pas de
+              ligne. Du texte de la page, pas une balise : Google ne classe pas sur la meta description. */}
+          {build.summary && (
+            <p data-testid="bike-summary" className="mt-1 max-w-prose text-base text-pretty opacity-80">
+              {build.summary}
+            </p>
+          )}
           <p className="mt-2 inline-block border border-dashed border-neutral-400 px-2 py-1 font-mono text-xs opacity-70 dark:border-neutral-600">
             {build.year_label}
           </p>

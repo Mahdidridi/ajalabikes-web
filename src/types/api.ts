@@ -283,6 +283,12 @@ export interface components {
                 slug: string | null;
             } | null;
             /**
+             * @description La phrase de description, prete a afficher dans la langue de la page (App\Catalog\BikeSummary) :
+             *     « A 27.5″ / 29″ aluminium frame hardtail cross-country mountain bike. ». Le front l'affiche telle
+             *     quelle. Nulle sans categorie, et en arabe tant que ses textes ne sont pas valides.
+             */
+            summary: string | null;
+            /**
              * @description Calcule une fois par requete (App\Catalog\Indexability), jamais
              *     par carte : au moins une photo, droits complets, marque et
              *     categorie assez peuplees.
