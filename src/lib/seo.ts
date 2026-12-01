@@ -214,14 +214,12 @@ function clamp(text: string): string {
  * met pas en minuscules — elle arrive prete a afficher, dans la langue de la
  * page. Sans phrase (velo sans categorie, ou langue dont les textes ne sont
  * pas encore valides), la description est celle d'avant. Le `<title>` ne
- * change pas : `bikePageTitle` n'a pas recu la phrase.
+ * change pas : `bikePageTitle` n'a pas recu la phrase. `summary` est requis
+ * dans le type : un appelant qui l'oublierait perdrait la phrase en silence.
  */
 export function bikeDescription(
   locale: Locale,
-  build: Pick<Build, 'brand' | 'model_name' | 'year' | 'year_label'> & {
-    sizes: readonly unknown[];
-    summary?: Build['summary'];
-  },
+  build: Pick<Build, 'brand' | 'model_name' | 'year' | 'year_label' | 'summary'> & { sizes: readonly unknown[] },
 ): string {
   const sizes = build.sizes.length > 0 ? sizesCount(locale, build.sizes.length) : null;
   const description = BIKE_DESCRIPTION[locale](bikeTitle(build), sizes);

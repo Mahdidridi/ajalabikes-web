@@ -102,8 +102,9 @@ test('en-sa : un vélo sans catégorie n’a pas de phrase — fiche et descript
   expect(await product(page)).not.toHaveProperty('description');
 });
 
-test('en-sa : la ligne est entre le nom et le millésime, et tient dans l’écran à 320 px', async ({ page, request }) => {
-  // La phrase la plus longue du catalogue, cherchée dans l'API : c'est elle qui met la mise en page à l'épreuve.
+test('en-sa : une phrase longue est entre le nom et le millésime, tient à 320 px et ne déplace pas le prix dès 640 px', async ({ page, request }) => {
+  // La phrase la plus longue d'un échantillon lu dans l'API (douze fiches par famille) : c'est une phrase longue
+  // qui met la mise en page à l'épreuve.
   const candidates = await Promise.all(
     FAMILIES.map(async (category) => {
       const catalog = await readCatalog(request, 'en-sa', { category, per_page: '24' });
@@ -117,7 +118,7 @@ test('en-sa : la ligne est entre le nom et le millésime, et tient dans l’écr
     .sort((a, b) => b.summary!.length - a.summary!.length)[0];
   expect(longest, 'Une fiche avec phrase est requise').toBeDefined();
 
-  for (const width of [320, 1280]) {
+  for (const width of [320, 640, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(pagePath(longest));
 
@@ -134,5 +135,15 @@ test('en-sa : la ligne est entre le nom et le millésime, et tient dans l’écr
       client: document.documentElement.clientWidth,
     }));
     expect(scroll, `${width} px : aucun défilement en largeur`).toBeLessThanOrEqual(client);
+
+    // La phrase ne décide pas de la place du prix : dès 640 px, il reste où il serait sans elle (à côté du nom
+    // quand le nom le permet). Sur un téléphone, la phrase prend la largeur et le prix passe dessous.
+    if (width >= 640) {
+      const price = header(page).locator(':scope > div').nth(1);
+      const withLine = (await price.boundingBox())!;
+      await summaryLine(page).evaluate((line) => line.remove());
+      const withoutLine = (await price.boundingBox())!;
+      expect(Math.round(withLine.y), `${width} px : le prix ne change pas de ligne`).toBe(Math.round(withoutLine.y));
+    }
   }
 });

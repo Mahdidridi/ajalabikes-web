@@ -372,19 +372,28 @@ description sert l'extrait affiché sous le titre.
 
 **Ce que fait le site : l'afficher, rien d'autre** (règle « Laravel réfléchit, Next affiche »).
 - `BuildDetails` : `<p data-testid="bike-summary">` entre le `<h1>` et la pastille du millésime, en texte courant, sans lien.
-  Sans phrase (vélo sans catégorie, cadre nu, langue dont les textes ne sont pas validés), pas de ligne.
+  Sans phrase (vélo sans catégorie, cadre nu, langue dont les textes ne sont pas validés), pas de ligne. **La phrase ne
+  décide pas de la place du prix** : sa largeur maximale est celle de l'en-tête moins le bloc du prix (`@container` sur
+  l'en-tête, `100cqw - 16rem`, jamais moins de 18rem ni plus de 65 caractères) ; dès 640 px le prix reste où il serait
+  sans elle, et sur un téléphone la phrase prend la largeur, le prix dessous.
 - `bikeDescription` (`src/lib/seo.ts`) : `{summary} {description d'avant}`, puis la coupe à 160 caractères. La phrase est en
-  tête pour rester entière ; sans phrase, la description d'avant, mot pour mot. `bikePageTitle` ne reçoit pas la phrase.
+  tête pour rester entière ; sans phrase, la description d'avant, mot pour mot. `summary` est requis dans le type de son
+  argument : un appelant qui l'oublierait perdrait la phrase en silence. `bikePageTitle` ne reçoit pas la phrase.
 - `productJsonLd` (`src/lib/jsonld.ts`) : `description` = la phrase ; absente sans phrase.
 - Aucun mot de la phrase n'est écrit dans ce dépôt, et aucune transformation : ni minuscules, ni traduction, ni complément.
-  Quand l'API servira la phrase arabe, ou des phrases plus longues, ce dépôt n'aura rien à redéployer : une purge du cache
-  suffit.
+  Quand l'API servira des phrases plus longues, ce dépôt n'aura rien à redéployer : une purge du cache suffit. **Pour la
+  phrase arabe, le rendu reste à vérifier avant de l'annoncer** : chiffres et « / » dans une page de droite à gauche (la
+  ligne n'a pas d'isolat ; au besoin l'API sert des isolats FSI…PDI, comme pour les raisons des vélos proches), et le
+  test « ar-sa : pas de phrase » de `bike-summary.spec.ts` change ce jour-là.
 
 **Tests.** `tests/e2e/bike-summary.spec.ts` — une fiche par famille (VTT, route, gravel, ville, enfants, électrique), lue
 dans l'API au moment du test : la ligne suit le `<h1>` avec le texte exact de l'API, ouvre la description, figure dans le
-`Product`, et le titre est celui d'avant ; fiche arabe et vélo sans catégorie : ni ligne, ni description changée ; la phrase
-la plus longue tient dans l'écran à 320 px, entre le nom et le millésime. `seo-description.spec.ts` — la fonction (phrase en
-tête, coupe après elle, cas sans phrase inchangés). `seo.spec.ts` — l'oracle des descriptions connaît la phrase.
+`Product`, et le titre est celui d'avant ; fiche arabe et vélo sans catégorie : ni ligne, ni description changée ; une phrase
+longue (la plus longue d'un échantillon de douze fiches par famille) tient dans l'écran à 320 px, entre le nom et le
+millésime, et ne déplace pas le prix à 640, 768, 1 024 et 1 280 px. `seo-description.spec.ts` — la fonction (phrase en
+tête, coupe après elle, cas sans phrase inchangés). `seo.spec.ts` — l'oracle des descriptions connaît la phrase ; une carte
+du catalogue ne la porte pas, donc la longueur se juge sur la fiche, et une carte qui décrirait autrement sa fiche fait
+échouer le test.
 
 **Mise en ligne** : l'API d'abord (api #81), purge du cache, puis ce dépôt. Mesure trois à quatre semaines plus tard dans
 Search Console : requêtes contenant « mountain bike », « road bike », « carbon ».

@@ -57,6 +57,10 @@ const shortDescriptionBuild = async (
   for (const card of cards) {
     if (!accepts(card) || fullDescription(locale, card).length > 160) continue;
     const build = await readBuild(request, locale, card.brand.slug, card.slug);
+    // La carte et la fiche decrivent le meme velo : hors la phrase, leurs descriptions sont identiques. Une
+    // divergence echoue ici, elle n'est jamais sautee en silence.
+    expect(fullDescription(locale, { ...build, summary: null }), `${card.brand.slug}/${card.slug} : carte et fiche divergent`)
+      .toBe(fullDescription(locale, card));
     if (fullDescription(locale, build).length <= 160) return build;
   }
 
@@ -74,7 +78,6 @@ const seoBuild = async (request: APIRequestContext, locale: Locale) => {
     if (build) {
       expect(build.year, 'Le sujet SEO doit avoir un millesime connu').not.toBeNull();
       expect(build.msrp?.formatted, 'Le sujet SEO doit publier un MSRP').toBeTruthy();
-      expect(fullDescription(locale, build).length).toBeLessThanOrEqual(160);
       return build;
     }
     cursor = catalog.meta.next_cursor ?? undefined;
@@ -329,9 +332,8 @@ test.describe('JSON-LD', () => {
       url: `${SITE}${modelPath(build)}`,
     });
     expect(produit!.name).not.toContain(build.year_label);
-    // La phrase que l'API sert pour dire quel velo c'est (web #96), telle quelle ; rien d'autre ne decrit le produit.
-    expect(build.summary, 'Le sujet SEO anglais doit avoir sa phrase').toBeTruthy();
-    expect(produit!.description).toBe(build.summary);
+    // La phrase que l'API sert pour dire quel velo c'est (web #96), telle quelle ; sans phrase, pas de description.
+    expect(produit!.description ?? null).toBe(build.summary);
 
     // Aucune image (decision du 16 octobre 2026) : les photos sont des photos de constructeur, leurs droits ne sont pas
     // documentes ; elles restent hors de Google, et sans `offers` ni avis aucun extrait produit n'est possible.
@@ -544,6 +546,7 @@ test.describe('description des fiches', () => {
       year: null,
       year_label: 'non renseigne',
       sizes: [],
+      summary: null,
     };
 
     // Ni millesime ni tailles : ni l'un ni l'autre n'apparait, rien n'est estime.
@@ -596,6 +599,7 @@ test.describe('titre des fiches', () => {
       model_name: 'Endurace CF SLX 8 Di2',
       year: 2027,
       year_label: '2027',
+      summary: null,
     };
 
     expect(bikePageTitle('ar-sa', build)).toBe('دراجة كانيون Endurace CF SLX 8 Di2 2027');
